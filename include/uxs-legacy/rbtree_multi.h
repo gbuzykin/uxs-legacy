@@ -36,17 +36,6 @@ class rbtree_multi : public rbtree_base<NodeTraits, Alloc, Comp> {
     rbtree_multi(rbtree_multi&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
         : super(std::move(other), alloc) {}
 
-#if __cplusplus < 201703L
-    ~rbtree_multi() = default;
-    rbtree_multi(const rbtree_multi&) = default;
-    rbtree_multi& operator=(const rbtree_multi&) = default;
-    rbtree_multi(rbtree_multi&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    rbtree_multi& operator=(rbtree_multi&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
-
     void assign(std::initializer_list<value_type> l) { assign_range(l.begin(), l.end()); }
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
     void assign(InputIt first, InputIt last) {
@@ -90,8 +79,8 @@ class rbtree_multi : public rbtree_base<NodeTraits, Alloc, Comp> {
 
     iterator insert(node_type&& nh) {
         if (nh.empty()) { return this->end(); }
-        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh)) {
-            report_incompatible_allocators_error();
+        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh.get_alloc())) {
+            report_inconsistent_allocator_error();
         }
         auto* node = nh.node_;
         auto result = rbtree_find_insert_pos<node_traits>(
@@ -105,8 +94,8 @@ class rbtree_multi : public rbtree_base<NodeTraits, Alloc, Comp> {
 
     iterator insert(const_iterator hint, node_type&& nh) {
         if (nh.empty()) { return this->end(); }
-        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh)) {
-            report_incompatible_allocators_error();
+        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh.get_alloc())) {
+            report_inconsistent_allocator_error();
         }
         auto* node = nh.node_;
         auto result = rbtree_find_insert_pos<node_traits>(std::addressof(this->head_), this->to_ptr(hint),
@@ -152,7 +141,7 @@ template<typename node_traits, typename Alloc, typename Comp>
 template<typename InputIt>
 void rbtree_multi<node_traits, Alloc, Comp>::assign_range(InputIt first, InputIt last) {
     assert(super::check_iterator_range(first, last, est::is_random_access_iterator<InputIt>()));
-    if (this->size_) {
+    if (this->size_ != 0) {
         typename super::reuse_cache_t cache(this);
         this->reset();
         for (; cache && first != last; ++first) {
@@ -171,9 +160,7 @@ template<typename node_traits, typename Alloc, typename Comp>
 template<typename Comp2>
 void rbtree_multi<node_traits, Alloc, Comp>::merge_impl(rbtree_base<node_traits, Alloc, Comp2>&& other) {
     if (!other.size_ || std::addressof(other) == static_cast<alloc_type*>(this)) { return; }
-    if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(other)) {
-        report_incompatible_allocators_error();
-    }
+    if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(other)) { report_inconsistent_allocator_error(); }
     auto* node = other.head_.parent;
     do {
         auto result = rbtree_find_insert_pos<node_traits>(
@@ -181,7 +168,8 @@ void rbtree_multi<node_traits, Alloc, Comp>::merge_impl(rbtree_base<node_traits,
         auto* next = rbtree_remove(std::addressof(other.head_), node);
         node_traits::set_head(node, std::addressof(this->head_));
         rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
-        ++this->size_, --other.size_;
+        ++this->size_;
+        --other.size_;
         node = next;
     } while (node != std::addressof(other.head_));
 }

@@ -108,7 +108,7 @@ struct list_node_traits {
         while (item != head) {
             auto* next = item->next;
             set_head(item, nullptr);
-            auto p = HookTraits{}.release_pointer(static_cast<hook_t*>(item));
+            auto p = HookTraits{}.release_pointer(static_cast<hook_t*>(item));  // NOLINT(readability-qualified-auto)
             reset_pointer(static_cast<hook_t*>(item), nullptr);
             dispose(std::move(p));
             item = next;
@@ -193,20 +193,20 @@ class list_enumerator {
     const_reverse_iterator crend() const noexcept { return rend(); }
 
     reference front() {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.next);
     }
     const_reference front() const {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.next);
     }
 
     reference back() {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.prev);
     }
     const_reference back() const {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.prev);
     }
 
@@ -261,7 +261,7 @@ class list : public list_enumerator<Ty, HookTraits> {
         --this->size_;
         auto* next = dllist_remove(item);
         node_traits::set_head(item, nullptr);
-        auto obj = node_traits::release_pointer(static_cast<hook_t*>(item));
+        auto obj = node_traits::release_pointer(static_cast<hook_t*>(item));  // NOLINT(readability-qualified-auto)
         node_traits::reset_pointer(static_cast<hook_t*>(item), nullptr);
         return std::make_pair(std::move(obj), iterator(next));
     }

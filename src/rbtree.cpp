@@ -24,7 +24,7 @@ inline void rbtree_rotate_left(rbtree_node_t* node) noexcept {
     rbtree_node_t* right = node->right;
     node->right = right->left;
     right->parent = node->parent;
-    if (right->left) { right->left->parent = node; }
+    if (right->left != nullptr) { right->left->parent = node; }
     if (node->parent->left == node) {
         node->parent->left = right;
     } else {
@@ -38,7 +38,7 @@ inline void rbtree_rotate_right(rbtree_node_t* node) noexcept {
     rbtree_node_t* left = node->left;
     node->left = left->right;
     left->parent = node->parent;
-    if (left->right) { left->right->parent = node; }
+    if (left->right != nullptr) { left->right->parent = node; }
     if (node->parent->left == node) {
         node->parent->left = left;
     } else {
@@ -49,12 +49,12 @@ inline void rbtree_rotate_right(rbtree_node_t* node) noexcept {
 }
 
 UXS_NOALIAS rbtree_node_t* uxs::rbtree_next(rbtree_node_t* node) noexcept {
-    if (node->right) { return rbtree_left_bound(node->right); }
+    if (node->right != nullptr) { return rbtree_left_bound(node->right); }
     return rbtree_right_parent(node);
 }
 
 UXS_NOALIAS rbtree_node_t* uxs::rbtree_prev(rbtree_node_t* node) noexcept {
-    if (node->left) { return rbtree_right_bound(node->left); }
+    if (node->left != nullptr) { return rbtree_right_bound(node->left); }
     return rbtree_left_parent(node);
 }
 
@@ -79,7 +79,7 @@ void uxs::rbtree_insert(rbtree_node_t* head, rbtree_node_t* node, rbtree_node_t*
         parent->color = rbtree_node_t::color_t::red;
 
         if (parent->left == pos) {
-            if (!parent->right || parent->right->color == rbtree_node_t::color_t::black) {
+            if (parent->right == nullptr || parent->right->color == rbtree_node_t::color_t::black) {
                 if (node == pos->right) {
                     rbtree_rotate_left(pos);
                     pos = node;
@@ -89,7 +89,7 @@ void uxs::rbtree_insert(rbtree_node_t* head, rbtree_node_t* node, rbtree_node_t*
                 return;
             }
             parent->right->color = rbtree_node_t::color_t::black;
-        } else if (!parent->left || parent->left->color == rbtree_node_t::color_t::black) {
+        } else if (parent->left == nullptr || parent->left->color == rbtree_node_t::color_t::black) {
             if (node == pos->left) {
                 rbtree_rotate_right(pos);
                 pos = node;
@@ -114,10 +114,10 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
     rbtree_node_t* parent = pos->parent;
     rbtree_node_t::color_t color = pos->color;
 
-    if (fix) {
+    if (fix != nullptr) {
         rbtree_node_t* next = rbtree_left_bound(fix);
 
-        if (pos->left) {
+        if (pos->left != nullptr) {
             std::swap(color, next->color);
             fix = next->right;
             if (parent->left == pos) {
@@ -136,7 +136,7 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
                 parent->left = fix;
                 next->right = pos->right;
                 pos->right->parent = next;
-                if (fix) { fix->parent = parent; }
+                if (fix != nullptr) { fix->parent = parent; }
             }
         } else {
             fix->parent = parent;
@@ -149,7 +149,7 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
         }
 
         pos = next;
-    } else if (pos->left) {
+    } else if (pos->left != nullptr) {
         fix = pos->left;
         fix->parent = parent;
 
@@ -193,7 +193,7 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
 
     if (color != rbtree_node_t::color_t::black) { return pos; }
 
-    while (!fix || (parent != head && fix->color == rbtree_node_t::color_t::black)) {
+    while (fix == nullptr || (parent != head && fix->color == rbtree_node_t::color_t::black)) {
         if (parent->left == fix) {
             rbtree_node_t* node = parent->right;
 
@@ -204,9 +204,9 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
                 node = parent->right;
             }
 
-            if ((node->left && node->left->color != rbtree_node_t::color_t::black) ||
-                (node->right && node->right->color != rbtree_node_t::color_t::black)) {
-                if (!node->right || node->right->color == rbtree_node_t::color_t::black) {
+            if ((node->left != nullptr && node->left->color != rbtree_node_t::color_t::black) ||
+                (node->right != nullptr && node->right->color != rbtree_node_t::color_t::black)) {
+                if (node->right == nullptr || node->right->color == rbtree_node_t::color_t::black) {
                     node->left->color = rbtree_node_t::color_t::black;
                     node->color = rbtree_node_t::color_t::red;
                     rbtree_rotate_right(node);
@@ -231,9 +231,9 @@ rbtree_node_t* uxs::rbtree_remove(rbtree_node_t* head, rbtree_node_t* pos) noexc
                 node = parent->left;
             }
 
-            if ((node->left && node->left->color != rbtree_node_t::color_t::black) ||
-                (node->right && node->right->color != rbtree_node_t::color_t::black)) {
-                if (!node->left || node->left->color == rbtree_node_t::color_t::black) {
+            if ((node->left != nullptr && node->left->color != rbtree_node_t::color_t::black) ||
+                (node->right != nullptr && node->right->color != rbtree_node_t::color_t::black)) {
+                if (node->left == nullptr || node->left->color == rbtree_node_t::color_t::black) {
                     node->right->color = rbtree_node_t::color_t::black;
                     node->color = rbtree_node_t::color_t::red;
                     rbtree_rotate_left(node);
