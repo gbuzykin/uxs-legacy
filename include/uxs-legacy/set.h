@@ -30,47 +30,35 @@ class set : public detail::rbtree_unique<detail::set_node_traits<Key>, Alloc, Co
     using value_compare = typename super::key_compare;
 
     set() noexcept(noexcept(super())) : super() {}
-    explicit set(const allocator_type& alloc) noexcept(noexcept(super(alloc))) : super(alloc) {}
-    explicit set(const key_compare& comp, const allocator_type& alloc = allocator_type()) : super(comp, alloc) {}
+    explicit set(const allocator_type& al) noexcept(noexcept(super(al))) : super(al) {}
+    explicit set(const Comp& comp, const Alloc& al = Alloc()) : super(comp, al) {}
 
-#if __cplusplus < 201703L
-    ~set() = default;
-    set(const set&) = default;
-    set& operator=(const set&) = default;
-    set(set&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    set& operator=(set&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
-
-    set(std::initializer_list<value_type> l, const allocator_type& alloc) : super(alloc) {
+    set(std::initializer_list<value_type> init_list, const Alloc& al) : super(al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    set(std::initializer_list<value_type> l, const key_compare& comp = key_compare(),
-        const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    set(std::initializer_list<value_type> init_list, const Comp& comp = Comp(), const Alloc& al = Alloc())
+        : super(comp, al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    set& operator=(std::initializer_list<value_type> l) {
-        this->assign_range(l.begin(), l.end());
+    set& operator=(std::initializer_list<value_type> init_list) {
+        this->assign_range(init_list.begin(), init_list.end());
         return *this;
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    set(InputIt first, InputIt last, const allocator_type& alloc) : super(alloc) {
+    set(InputIt first, InputIt last, const Alloc& al) : super(al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -80,9 +68,7 @@ class set : public detail::rbtree_unique<detail::set_node_traits<Key>, Alloc, Co
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    set(InputIt first, InputIt last, const key_compare& comp = key_compare(),
-        const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    set(InputIt first, InputIt last, const Comp& comp = Comp(), const Alloc& al = Alloc()) : super(comp, al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -91,9 +77,8 @@ class set : public detail::rbtree_unique<detail::set_node_traits<Key>, Alloc, Co
         }
     }
 
-    set(const set& other, const allocator_type& alloc) : super(other, alloc) {}
-    set(set&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
-        : super(std::move(other), alloc) {}
+    set(const set& other, const Alloc& al) : super(other, al) {}
+    set(set&& other, const Alloc& al) noexcept(noexcept(super(std::move(other), al))) : super(std::move(other), al) {}
 
     void swap(set& other) noexcept(std::is_nothrow_swappable<key_compare>::value) {
         if (std::addressof(other) == this) { return; }

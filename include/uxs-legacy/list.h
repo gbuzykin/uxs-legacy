@@ -84,9 +84,9 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     using reverse_iterator = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
-    list() noexcept(std::is_nothrow_default_constructible<alloc_type>::value) : alloc_type(allocator_type()) { init(); }
-    explicit list(const allocator_type& alloc) noexcept : alloc_type(alloc) { init(); }
-    explicit list(size_type sz, const allocator_type& alloc = allocator_type()) : alloc_type(alloc) {
+    list() noexcept(std::is_nothrow_default_constructible<alloc_type>::value) : alloc_type() { init(); }
+    explicit list(const Alloc& al) noexcept : alloc_type(al) { init(); }
+    explicit list(size_type sz, const Alloc& al = Alloc()) : alloc_type(al) {
         try {
             init();
             insert_default(std::addressof(head_), sz);
@@ -96,7 +96,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         }
     }
 
-    list(size_type sz, const value_type& val, const allocator_type& alloc = allocator_type()) : alloc_type(alloc) {
+    list(size_type sz, const Ty& val, const Alloc& al = Alloc()) : alloc_type(al) {
         try {
             init();
             insert_fill(std::addressof(head_), sz, val);
@@ -106,23 +106,23 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         }
     }
 
-    list(std::initializer_list<value_type> l, const allocator_type& alloc = allocator_type()) : alloc_type(alloc) {
+    list(std::initializer_list<Ty> init_list, const Alloc& al = Alloc()) : alloc_type(al) {
         try {
             init();
-            insert_impl(std::addressof(head_), l.begin(), l.end());
+            insert_impl(std::addressof(head_), init_list.begin(), init_list.end());
         } catch (...) {
             tidy();
             throw;
         }
     }
 
-    list& operator=(std::initializer_list<value_type> l) {
-        assign_range(l.begin(), l.end());
+    list& operator=(std::initializer_list<Ty> init_list) {
+        assign_range(init_list.begin(), init_list.end());
         return *this;
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    list(InputIt first, InputIt last, const allocator_type& alloc = allocator_type()) : alloc_type(alloc) {
+    list(InputIt first, InputIt last, const Alloc& al = Alloc()) : alloc_type(al) {
         try {
             init();
             insert_impl(std::addressof(head_), first, last);
@@ -142,7 +142,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         }
     }
 
-    list(const list& other, const allocator_type& alloc) : alloc_type(alloc) {
+    list(const list& other, const Alloc& al) : alloc_type(al) {
         try {
             init();
             insert_impl(std::addressof(head_), other.begin(), other.end());
@@ -159,13 +159,13 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         return *this;
     }
 
-    list(list&& other) noexcept : alloc_type(std::move(other)) {
+    list(list&& other) noexcept : alloc_type(std::move(static_cast<alloc_type&>(other))) {
         init();
         steal_data(other);
     }
 
-    list(list&& other, const allocator_type& alloc) noexcept(alloc_traits::is_always_equal::value) : alloc_type(alloc) {
-        construct_impl(std::move(other), alloc, typename alloc_traits::is_always_equal());
+    list(list&& other, const Alloc& al) noexcept(alloc_traits::is_always_equal::value) : alloc_type(al) {
+        construct_impl(std::move(other), al, typename alloc_traits::is_always_equal());
     }
 
     list& operator=(list&& other) noexcept(alloc_traits::propagate_on_container_move_assignment::value ||
@@ -183,7 +183,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         swap_impl(other, typename alloc_traits::propagate_on_container_swap());
     }
 
-    allocator_type get_allocator() const noexcept { return allocator_type(*this); }
+    allocator_type get_allocator() const noexcept { return allocator_type(static_cast<const alloc_type&>(*this)); }
 
     bool empty() const noexcept { return size_ == 0; }
     size_type size() const noexcept { return size_; }
@@ -206,26 +206,26 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     const_reverse_iterator crend() const noexcept { return rend(); }
 
     reference front() {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.next);
     }
     const_reference front() const {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.next);
     }
 
     reference back() {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.prev);
     }
     const_reference back() const {
-        assert(size_);
+        assert(size_ != 0);
         return node_traits::get_value(head_.prev);
     }
 
     void assign(size_type sz, const value_type& val) { assign_fill(sz, val); }
 
-    void assign(std::initializer_list<value_type> l) { assign_range(l.begin(), l.end()); }
+    void assign(std::initializer_list<value_type> init_list) { assign_range(init_list.begin(), init_list.end()); }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
     void assign(InputIt first, InputIt last) {
@@ -258,8 +258,8 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         return iterator(insert_fill(to_ptr(pos), count, val));
     }
 
-    iterator insert(const_iterator pos, std::initializer_list<value_type> l) {
-        return iterator(insert_impl(to_ptr(pos), l.begin(), l.end()));
+    iterator insert(const_iterator pos, std::initializer_list<value_type> init_list) {
+        return iterator(insert_impl(to_ptr(pos), init_list.begin(), init_list.end()));
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
@@ -288,7 +288,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void pop_front() {
-        assert(size_);
+        assert(size_ != 0);
         auto* p = head_.next;
         dllist_remove(p);
         this->delete_node(p);
@@ -306,7 +306,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void pop_back() {
-        assert(size_);
+        assert(size_ != 0);
         auto* p = head_.prev;
         dllist_remove(p);
         this->delete_node(p);
@@ -337,7 +337,8 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
                 if (node_traits::get_value(p) == val) {
                     dllist_remove(p);
                     p->prev = removed;
-                    --size_, removed = p;
+                    --size_;
+                    removed = p;
                 }
             }
             delete_removed(removed);
@@ -357,7 +358,8 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
                 if (pred(node_traits::get_value(p))) {
                     dllist_remove(p);
                     p->prev = removed;
-                    --size_, removed = p;
+                    --size_;
+                    removed = p;
                 }
             }
             delete_removed(removed);
@@ -374,12 +376,13 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         size_type old_sz = size_;
         list_links_t* removed = nullptr;
         try {
-            if (!old_sz) { return 0; }
+            if (old_sz == 0) { return 0; }
             for (auto *p0 = head_.next, *p = p0->next; p != std::addressof(head_); p = p->next) {
                 if (pred(node_traits::get_value(p0), node_traits::get_value(p))) {
                     dllist_remove(p);
                     p->prev = removed;
-                    --size_, removed = p;
+                    --size_;
+                    removed = p;
                 } else {
                     p0 = p;
                 }
@@ -393,7 +396,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void reverse() {
-        if (!size_) { return; }
+        if (size_ == 0) { return; }
         auto* p = static_cast<list_links_t*>(std::addressof(head_));
         do {
             std::swap(p->next, p->prev);
@@ -431,7 +434,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     mutable list_links_t head_;
     size_type size_ = 0;
 
-    bool is_same_alloc(const alloc_type& alloc) { return static_cast<alloc_type&>(*this) == alloc; }
+    bool is_same_alloc(const alloc_type& al) { return static_cast<alloc_type&>(*this) == al; }
 
     template<typename InputIt>
     static bool check_iterator_range(InputIt first, InputIt last, std::true_type /* random access iterator */) {
@@ -503,7 +506,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void delete_removed(list_links_t* node) {
-        while (node) {
+        while (node != nullptr) {
             auto* prev = node->prev;
             this->delete_node(node);
             node = prev;
@@ -511,7 +514,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void steal_data(list& other) {
-        if (!other.size_) { return; }
+        if (other.size_ == 0) { return; }
         head_.next = other.head_.next;
         head_.next->prev = std::addressof(head_);
         head_.prev = other.head_.prev;
@@ -521,12 +524,12 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
         node_traits::set_head(head_.next, std::addressof(head_), std::addressof(head_));
     }
 
-    void construct_impl(list&& other, const allocator_type& /*alloc*/, std::true_type) noexcept {
+    void construct_impl(list&& other, const allocator_type& /*al*/, std::true_type) noexcept {
         init();
         steal_data(other);
     }
 
-    void construct_impl(list&& other, const allocator_type& /*alloc*/, std::false_type) {
+    void construct_impl(list&& other, const allocator_type& /*al*/, std::false_type) {
         init();
         if (is_same_alloc(other)) {
             steal_data(other);
@@ -548,14 +551,16 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
             assign_range(other.begin(), other.end());
         } else {
             tidy();
-            alloc_type::operator=(other);
+            alloc_type::operator=(static_cast<const alloc_type&>(other));
             insert_impl(std::addressof(head_), other.begin(), other.end());
         }
     }
 
     void assign_impl(list&& other, std::true_type) noexcept {
         tidy();
-        if (alloc_traits::propagate_on_container_move_assignment::value) { alloc_type::operator=(std::move(other)); }
+        if (alloc_traits::propagate_on_container_move_assignment::value) {
+            alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
+        }
         steal_data(other);
     }
 
@@ -574,8 +579,11 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
     }
 
     void swap_impl(list& other, std::false_type) noexcept {
-        if (!size_) { return steal_data(other); }
-        if (other.size_) {
+        if (size_ == 0) {
+            steal_data(other);
+            return;
+        }
+        if (other.size_ != 0) {
             std::swap(head_.next, other.head_.next);
             std::swap(head_.prev, other.head_.prev);
             std::swap(head_.next->prev, other.head_.next->prev);
@@ -607,7 +615,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
 
     void assign_fill(size_type sz, const value_type& val) {
         auto* p = head_.next;
-        for (; p != std::addressof(head_) && sz; --sz) {
+        for (; p != std::addressof(head_) && sz != 0; --sz) {
             node_traits::get_value(p) = val;
             p = p->next;
         }
@@ -632,7 +640,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
 
     list_links_t* insert_fill(list_links_t* pos, size_type sz, const value_type& val) {
         auto* pre_first = pos->prev;
-        for (; sz; --sz) {
+        for (; sz != 0; --sz) {
             auto* node = new_node(val);
             dllist_insert_before(pos, node);
             ++size_;
@@ -642,7 +650,7 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
 
     list_links_t* insert_default(list_links_t* pos, size_type sz) {
         auto* pre_first = pos->prev;
-        for (; sz; --sz) {
+        for (; sz != 0; --sz) {
             auto* node = new_node();
             dllist_insert_before(pos, node);
             ++size_;
@@ -657,7 +665,8 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
             assert(first != std::addressof(head_));
             auto* next = first->next;
             this->delete_node(first);
-            --size_, first = next;
+            --size_;
+            first = next;
         } while (first != last);
     }
 
@@ -674,8 +683,8 @@ class list : protected std::allocator_traits<Alloc>::template rebind_alloc<  //
 template<typename Ty, typename Alloc>
 void list<Ty, Alloc>::splice_impl(const_iterator pos, list&& other) {
     assert(std::addressof(other) != this || pos == end());
-    if (!other.size_ || std::addressof(other) == this) { return; }
-    if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_incompatible_allocators_error(); }
+    if (other.size_ == 0 || std::addressof(other) == this) { return; }
+    if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_inconsistent_allocator_error(); }
     node_traits::set_head(other.head_.next, std::addressof(other.head_), std::addressof(head_));
     dllist_insert_before(to_ptr(pos), other.head_.next, other.head_.prev);
     size_ += other.size_;
@@ -686,9 +695,10 @@ template<typename Ty, typename Alloc>
 void list<Ty, Alloc>::splice_impl(const_iterator pos, list&& other, const_iterator it) {
     auto* p = other.to_ptr(it);
     if (std::addressof(other) != this) {
-        if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_incompatible_allocators_error(); }
+        if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_inconsistent_allocator_error(); }
         node_traits::set_head(p, std::addressof(head_));
-        ++size_, --other.size_;
+        ++size_;
+        --other.size_;
     } else if (it == pos) {
         return;
     }
@@ -702,7 +712,7 @@ void list<Ty, Alloc>::splice_impl(const_iterator pos, list&& other, const_iterat
     auto* p_last = other.to_ptr(last);
     if (p_first == p_last) { return; }
     if (std::addressof(other) != this) {
-        if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_incompatible_allocators_error(); }
+        if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_inconsistent_allocator_error(); }
         size_type count = 0;
         auto* p = p_first;
         do {
@@ -711,7 +721,8 @@ void list<Ty, Alloc>::splice_impl(const_iterator pos, list&& other, const_iterat
             p = p->next;
             ++count;
         } while (p != p_last);
-        size_ += count, other.size_ -= count;
+        size_ += count;
+        other.size_ -= count;
     } else {
         if (last == pos) { return; }
 #if !defined(NDEBUG)
@@ -726,8 +737,8 @@ void list<Ty, Alloc>::splice_impl(const_iterator pos, list&& other, const_iterat
 template<typename Ty, typename Alloc>
 template<typename Comp>
 void list<Ty, Alloc>::merge_impl(list&& other, Comp comp) {
-    if (!other.size_ || std::addressof(other) == this) { return; }
-    if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_incompatible_allocators_error(); }
+    if (other.size_ == 0 || std::addressof(other) == this) { return; }
+    if (!alloc_traits::is_always_equal::value && !is_same_alloc(other)) { report_inconsistent_allocator_error(); }
     auto* head_src = std::addressof(other.head_);
     node_traits::set_head(head_src->next, head_src, std::addressof(head_));
     size_ += other.size_;
@@ -793,7 +804,10 @@ void list<Ty, Alloc>::sort(Comp comp) {
             if (bin == max_bins) {
                 merge_impl(std::addressof(bin_lists[bin - 1]), std::addressof(tmp_list), comp);
             } else {
-                if (bin == maxbin) { dllist_make_cycle(std::addressof(bin_lists[maxbin++])); }
+                if (bin == maxbin) {
+                    dllist_make_cycle(std::addressof(bin_lists[maxbin]));
+                    ++maxbin;
+                }
                 assert(dllist_is_empty(std::addressof(bin_lists[bin])));
                 dllist_insert_after(std::addressof(bin_lists[bin]), tmp_list.next, tmp_list.prev);
                 dllist_make_cycle(std::addressof(tmp_list));
