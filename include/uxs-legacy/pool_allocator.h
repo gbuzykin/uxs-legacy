@@ -51,7 +51,7 @@ class pool {
     pool(std::uint32_t partition_size, const Alloc& al) : desc_(allocate_dummy_pool(al, partition_size)) {}
 
     pool(const pool& other) : desc_(other.desc_) {
-        if (desc_) { ++desc_->root_pool->ref_count; }
+        if (desc_ != nullptr) { ++desc_->root_pool->ref_count; }
     }
     pool& operator=(const pool& other) {
         if (&other != this) { reset(other.desc_); }
@@ -96,8 +96,8 @@ class pool {
     bool is_equal_to(const pool& other) const { return desc_->root_pool == other.desc_->root_pool; }
 
     void reset(pool_desc_t* desc) {
-        if (desc) { ++desc->root_pool->ref_count; }
-        if (desc_ && !--desc_->root_pool->ref_count) { tidy(desc_); }
+        if (desc != nullptr) { ++desc->root_pool->ref_count; }
+        if (desc_ != nullptr && --desc_->root_pool->ref_count == 0) { tidy(desc_); }
         desc_ = desc;
     }
 
@@ -144,16 +144,15 @@ struct pool_specializer {
 
     static pool_desc_t* global_pool_desc() {
         static pool_desc_t* desc = nullptr;
-        if (!desc) { desc = specialize(g_global_pool.desc()); }
+        if (desc == nullptr) { desc = specialize(g_global_pool.desc()); }
         return desc;
     }
 };
 
 template<typename Pool, std::uint16_t Size, std::uint16_t Alignment>
 /*static*/ typename Pool::pool_desc_t* pool_specializer<Pool, Size, Alignment>::specialize(pool_desc_t* desc) {
-    if (pool_desc_t* found = Pool::find_pool(desc, size_and_alignment)) {
-        return found;  // pool for desired size and alignment found
-    }
+    pool_desc_t* found = Pool::find_pool(desc, size_and_alignment);
+    if (found != nullptr) { return found; }  // pool for desired size and alignment found
 
     if (!dllist_is_empty(&desc->partitions)) {
         // create new pool for desired size and alignment

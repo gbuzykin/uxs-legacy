@@ -35,47 +35,35 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
     using const_iterator = typename super::const_iterator;
 
     map() noexcept(noexcept(super())) : super() {}
-    explicit map(const allocator_type& alloc) noexcept(noexcept(super(alloc))) : super(alloc) {}
-    explicit map(const key_compare& comp, const allocator_type& alloc = allocator_type()) : super(comp, alloc) {}
+    explicit map(const Alloc& al) noexcept(noexcept(super(al))) : super(al) {}
+    explicit map(const Comp& comp, const Alloc& al = Alloc()) : super(comp, al) {}
 
-#if __cplusplus < 201703L
-    ~map() = default;
-    map(const map&) = default;
-    map& operator=(const map&) = default;
-    map(map&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    map& operator=(map&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
-
-    map(std::initializer_list<value_type> l, const allocator_type& alloc) : super(alloc) {
+    map(std::initializer_list<value_type> init_list, const Alloc& al) : super(al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    map(std::initializer_list<value_type> l, const key_compare& comp = key_compare(),
-        const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    map(std::initializer_list<value_type> init_list, const Comp& comp = Comp(), const Alloc& al = Alloc())
+        : super(comp, al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    map& operator=(std::initializer_list<value_type> l) {
-        this->assign_range(l.begin(), l.end());
+    map& operator=(std::initializer_list<value_type> init_list) {
+        this->assign_range(init_list.begin(), init_list.end());
         return *this;
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    map(InputIt first, InputIt last, const allocator_type& alloc) : super(alloc) {
+    map(InputIt first, InputIt last, const Alloc& al) : super(al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -85,9 +73,7 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    map(InputIt first, InputIt last, const key_compare& comp = key_compare(),
-        const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    map(InputIt first, InputIt last, const Comp& comp = Comp(), const Alloc& al = Alloc()) : super(comp, al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -96,9 +82,8 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
         }
     }
 
-    map(const map& other, const allocator_type& alloc) : super(other, alloc) {}
-    map(map&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
-        : super(std::move(other), alloc) {}
+    map(const map& other, const Alloc& al) : super(other, al) {}
+    map(map&& other, const Alloc& al) noexcept(noexcept(super(std::move(other), al))) : super(std::move(other), al) {}
 
     void swap(map& other) noexcept(std::is_nothrow_swappable<key_compare>::value) {
         if (std::addressof(other) == this) { return; }
@@ -157,14 +142,14 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
     template<typename Ty2>
     std::pair<iterator, bool> insert_or_assign(const key_type& key, Ty2&& obj) {
         auto result = this->try_emplace_impl(key, std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result;
     }
 
     template<typename Ty2>
     std::pair<iterator, bool> insert_or_assign(key_type&& key, Ty2&& obj) {
         auto result = this->try_emplace_impl(std::move(key), std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result;
     }
 
@@ -172,21 +157,21 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
     est::type_identity_t<std::pair<iterator, bool>, typename Comp_::is_transparent> insert_or_assign(Key2&& key,
                                                                                                      Ty2&& obj) {
         auto result = this->try_emplace_impl(std::forward<Key2>(key), std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result;
     }
 
     template<typename Ty2>
     iterator insert_or_assign(const_iterator hint, const key_type& key, Ty2&& obj) {
         auto result = this->try_emplace_hint_impl(hint, key, std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result.first;
     }
 
     template<typename Ty2>
     iterator insert_or_assign(const_iterator hint, key_type&& key, Ty2&& obj) {
         auto result = this->try_emplace_hint_impl(hint, std::move(key), std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result.first;
     }
 
@@ -194,7 +179,7 @@ class map : public detail::rbtree_unique<detail::map_node_traits<Key, Ty>, Alloc
     est::type_identity_t<iterator, typename Comp_::is_transparent> insert_or_assign(const_iterator hint, Key2&& key,
                                                                                     Ty2&& obj) {
         auto result = this->try_emplace_hint_impl(hint, std::forward<Key2>(key), std::forward<Ty2>(obj));
-        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }
+        if (!result.second) { result.first->second = std::forward<Ty2>(obj); }  // NOLINT(bugprone-use-after-move)
         return result.first;
     }
 

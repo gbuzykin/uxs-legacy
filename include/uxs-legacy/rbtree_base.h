@@ -56,7 +56,9 @@ struct set_node_traits : rbtree_node_traits {
     using key_type = Key;
     using value_type = Key;
     using node_t = set_node_type<Key>;
-    static const key_type& get_key(const value_type& v) { return v; }
+    static const key_type& get_key(const value_type& v) {
+        return v;  // NOLINT(bugprone-return-const-ref-from-parameter)
+    }
     static key_type& get_value(rbtree_node_t* node) { return static_cast<node_t*>(node)->value; }
     static key_type& get_lref_value(rbtree_node_t* node) { return get_value(node); }
     static key_type&& get_rref_value(rbtree_node_t* node) { return std::move(get_value(node)); }
@@ -68,7 +70,9 @@ struct map_node_traits : rbtree_node_traits {
     using mapped_type = Ty;
     using value_type = std::pair<const Key, Ty>;
     using node_t = map_node_type<Key, Ty>;
-    static const key_type& get_key(const value_type& v) { return v.first; }
+    static const key_type& get_key(const value_type& v) {
+        return v.first;  // NOLINT(bugprone-return-const-ref-from-parameter)
+    }
     static value_type& get_value(rbtree_node_t* node) { return static_cast<node_t*>(node)->value; }
     static std::pair<Key&, Ty&> get_lref_value(rbtree_node_t* node) {
         value_type& v = get_value(node);
@@ -88,19 +92,19 @@ class rbtree_compare : protected std::allocator_traits<Alloc>::template rebind_a
  public:
     rbtree_compare() noexcept((std::is_nothrow_default_constructible<Comp>::value &&
                                std::is_nothrow_default_constructible<Alloc>::value))
-        : alloc_type(Alloc()), func_() {}
-    explicit rbtree_compare(const Alloc& alloc) noexcept(std::is_nothrow_default_constructible<Comp>::value)
-        : alloc_type(alloc), func_() {}
-    explicit rbtree_compare(const Alloc& alloc, const Comp& func) : alloc_type(alloc), func_(func) {}
-    explicit rbtree_compare(const Alloc& alloc, Comp&& func) noexcept(std::is_nothrow_move_constructible<Comp>::value)
-        : alloc_type(alloc), func_(std::move(func)) {}
+        : alloc_type(), func_() {}
+    explicit rbtree_compare(const Alloc& al) noexcept(std::is_nothrow_default_constructible<Comp>::value)
+        : alloc_type(al), func_() {}
+    explicit rbtree_compare(const Alloc& al, const Comp& func) : alloc_type(al), func_(func) {}
+    explicit rbtree_compare(const Alloc& al, Comp&& func) noexcept(std::is_nothrow_move_constructible<Comp>::value)
+        : alloc_type(al), func_(std::move(func)) {}
     ~rbtree_compare() = default;
     rbtree_compare(const rbtree_compare&) = default;
     rbtree_compare& operator=(const rbtree_compare&) = default;
     rbtree_compare(rbtree_compare&& other) noexcept(std::is_nothrow_move_constructible<Comp>::value)
-        : alloc_type(std::move(other)), func_(std::move(other.func_)) {}
+        : alloc_type(std::move(static_cast<alloc_type&>(other))), func_(std::move(other.func_)) {}
     rbtree_compare& operator=(rbtree_compare&& other) noexcept(std::is_nothrow_move_assignable<Comp>::value) {
-        alloc_type::operator=(std::move(other));
+        alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
         func_ = std::move(other.func_);
         return *this;
     }
@@ -126,18 +130,18 @@ class rbtree_compare<NodeTraits, Alloc, Comp,
  public:
     rbtree_compare() noexcept((std::is_nothrow_default_constructible<Comp>::value &&
                                std::is_nothrow_default_constructible<Alloc>::value))
-        : alloc_type(Alloc()) {}
-    explicit rbtree_compare(const Alloc& alloc) noexcept(std::is_nothrow_default_constructible<Comp>::value)
-        : alloc_type(alloc) {}
-    explicit rbtree_compare(const Alloc& alloc, const Comp&) noexcept(std::is_nothrow_move_constructible<Comp>::value)
-        : alloc_type(alloc) {}
+        : alloc_type() {}
+    explicit rbtree_compare(const Alloc& al) noexcept(std::is_nothrow_default_constructible<Comp>::value)
+        : alloc_type(al) {}
+    explicit rbtree_compare(const Alloc& al, const Comp&) noexcept(std::is_nothrow_move_constructible<Comp>::value)
+        : alloc_type(al) {}
     ~rbtree_compare() = default;
     rbtree_compare(const rbtree_compare&) = default;
     rbtree_compare& operator=(const rbtree_compare&) = default;
     rbtree_compare(rbtree_compare&& other) noexcept(std::is_nothrow_move_constructible<Comp>::value)
-        : alloc_type(std::move(other)) {}
+        : alloc_type(std::move(static_cast<alloc_type&>(other))) {}
     rbtree_compare& operator=(rbtree_compare&& other) noexcept(std::is_nothrow_move_assignable<Comp>::value) {
-        alloc_type::operator=(std::move(other));
+        alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
         return *this;
     }
 
@@ -184,15 +188,15 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
     using node_type = rbtree_node_handle<node_traits, Alloc>;
 
     rbtree_base() noexcept(noexcept(super())) : super() { init(); }
-    explicit rbtree_base(const allocator_type& alloc) noexcept(noexcept(super(alloc))) : super(alloc) { init(); }
-    explicit rbtree_base(const key_compare& comp, const allocator_type& alloc) : super(alloc, comp) { init(); }
+    explicit rbtree_base(const allocator_type& al) noexcept(noexcept(super(al))) : super(al) { init(); }
+    explicit rbtree_base(const key_compare& comp, const allocator_type& al) : super(al, comp) { init(); }
 
     rbtree_base(const rbtree_base& other)
         : super(alloc_traits::select_on_container_copy_construction(other), other.get_compare()) {
         init_impl(other, node_traits::get_value);
     }
 
-    rbtree_base(const rbtree_base& other, const allocator_type& alloc) : super(alloc, other.get_compare()) {
+    rbtree_base(const rbtree_base& other, const allocator_type& al) : super(al, other.get_compare()) {
         init_impl(other, node_traits::get_value);
     }
 
@@ -209,10 +213,10 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
         steal_data(other);
     }
 
-    rbtree_base(rbtree_base&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other))) &&
-                                                                           alloc_traits::is_always_equal::value)
-        : super(alloc, std::move(other.get_compare())) {
-        construct_impl(std::move(other), alloc, typename alloc_traits::is_always_equal());
+    rbtree_base(rbtree_base&& other, const allocator_type& al) noexcept(noexcept(super(std::move(other))) &&
+                                                                        alloc_traits::is_always_equal::value)
+        : super(al, std::move(other.get_compare())) {
+        construct_impl(std::move(other), al, typename alloc_traits::is_always_equal());
     }
 
     rbtree_base& operator=(rbtree_base&& other) noexcept(std::is_nothrow_move_assignable<super>::value &&
@@ -227,7 +231,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 
     ~rbtree_base() { tidy(); }
 
-    allocator_type get_allocator() const noexcept { return allocator_type(*this); }
+    allocator_type get_allocator() const noexcept { return allocator_type(static_cast<const alloc_type&>(*this)); }
     key_compare key_comp() const { return this->get_compare(); }
 
     bool empty() const noexcept { return size_ == 0; }
@@ -373,14 +377,20 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 
     size_type count(const key_type& key) const {
         size_type count = 0;
-        for (auto it : make_range(equal_range(key))) { ++count, (void)it; }
+        for (auto it : make_range(equal_range(key))) {
+            (void)it;
+            ++count;
+        }
         return count;
     }
 
     template<typename Key, typename Comp_ = key_compare>
     est::type_identity_t<size_type, typename Comp_::is_transparent> count(const Key& key) const {
         size_type count = 0;
-        for (auto it : make_range(equal_range(key))) { ++count, (void)it; }
+        for (auto it : make_range(equal_range(key))) {
+            (void)it;
+            ++count;
+        }
         return count;
     }
 
@@ -468,7 +478,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
     };
 
     void tidy() {
-        if (!size_) { return; }
+        if (size_ == 0) { return; }
         auto* root = head_.left;
         reset();
         delete_recursive(root);
@@ -481,8 +491,11 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 
     void swap_impl(rbtree_base& other, std::false_type) noexcept(std::is_nothrow_swappable<key_compare>::value) {
         this->swap_compare(other.get_compare());
-        if (!size_) { return steal_data(other); }
-        if (other.size_) {
+        if (size_ == 0) {
+            steal_data(other);
+            return;
+        }
+        if (other.size_ != 0) {
             std::swap(head_.left, other.head_.left);
             std::swap(head_.right, other.head_.right);
             std::swap(head_.parent, other.head_.parent);
@@ -495,7 +508,8 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             other.head_.right = head_.right;
             other.head_.parent = head_.parent;
             other.head_.left->parent = std::addressof(other.head_);
-            head_.right = head_.parent = std::addressof(head_);
+            head_.right = std::addressof(head_);
+            head_.parent = std::addressof(head_);
             other.size_ = size_;
             size_ = 0;
         }
@@ -513,7 +527,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
     template<typename, typename, typename>
     friend class rbtree_multi;
 
-    bool is_same_alloc(const alloc_type& alloc) { return static_cast<alloc_type&>(*this) == alloc; }
+    bool is_same_alloc(const alloc_type& al) { return static_cast<alloc_type&>(*this) == al; }
 
     template<typename InputIt>
     static bool check_iterator_range(InputIt first, InputIt last, std::true_type) {
@@ -556,24 +570,26 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 
     void reset() {
         head_.left = nullptr;
-        head_.right = head_.parent = std::addressof(head_);
+        head_.right = std::addressof(head_);
+        head_.parent = std::addressof(head_);
         size_ = 0;
     }
 
     void delete_recursive(rbtree_node_t* node) {
-        if (node->left) { delete_recursive(node->left); }
-        if (node->right) { delete_recursive(node->right); }
+        if (node->left != nullptr) { delete_recursive(node->left); }
+        if (node->right != nullptr) { delete_recursive(node->right); }
         delete_node(node);
     }
 
     void steal_data(rbtree_base& other) {
-        if (!other.size_) { return; }
+        if (other.size_ == 0) { return; }
         head_.left = other.head_.left;
         other.head_.left = nullptr;
         head_.right = other.head_.right;
         head_.parent = other.head_.parent;
         head_.left->parent = std::addressof(head_);
-        other.head_.right = other.head_.parent = std::addressof(other.head_);
+        other.head_.right = std::addressof(other.head_);
+        other.head_.parent = std::addressof(other.head_);
         size_ = other.size_;
         other.size_ = 0;
         node_traits::set_head(head_.parent, std::addressof(head_), std::addressof(head_));
@@ -598,7 +614,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             return node;
         }
         static rbtree_node_t* get_first(rbtree_node_t* node) {
-            while (node->right) { node = rbtree_left_bound(node->right); }
+            while (node->right != nullptr) { node = rbtree_left_bound(node->right); }
             return node;
         }
         static rbtree_node_t* get_next(rbtree_node_t* node) {
@@ -608,12 +624,12 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
         }
     };
 
-    void construct_impl(rbtree_base&& other, const allocator_type& /*alloc*/, std::true_type) noexcept {
+    void construct_impl(rbtree_base&& other, const allocator_type& /*al*/, std::true_type) noexcept {
         init();
         steal_data(other);
     }
 
-    void construct_impl(rbtree_base&& other, const allocator_type& /*alloc*/, std::false_type) {
+    void construct_impl(rbtree_base&& other, const allocator_type& /*al*/, std::false_type) {
         if (is_same_alloc(other)) {
             init();
             steal_data(other);
@@ -629,14 +645,16 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             assign_impl(other, node_traits::get_value);
         } else {
             tidy();
-            alloc_type::operator=(other);
+            alloc_type::operator=(static_cast<const alloc_type&>(other));
             init_impl(other, node_traits::get_value);
         }
     }
 
     void assign_impl(rbtree_base&& other, std::true_type) noexcept {
         tidy();
-        if (alloc_traits::propagate_on_container_move_assignment::value) { alloc_type::operator=(std::move(other)); }
+        if (alloc_traits::propagate_on_container_move_assignment::value) {
+            alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
+        }
         steal_data(other);
     }
 
@@ -659,7 +677,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
     template<typename Other, typename CopyFunc>
     void init_impl(Other&& other, CopyFunc fn) {
         init();
-        if (!other.size_) { return; }
+        if (other.size_ == 0) { return; }
         try {
             head_.left = new_node(fn(other.head_.left));
             head_.left->parent = std::addressof(head_);
@@ -669,7 +687,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             size_ = other.size_;
             tidy_other(other, std::is_const<std::remove_reference_t<Other>>());
         } catch (...) {
-            if (head_.left) { delete_recursive(head_.left); }
+            if (head_.left != nullptr) { delete_recursive(head_.left); }
             tidy_other(other, std::is_const<std::remove_reference_t<Other>>());
             throw;
         }
@@ -677,12 +695,12 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 
     template<typename Other, typename CopyFunc>
     void assign_impl(Other&& other, CopyFunc fn) {
-        if (!other.size_) {
+        if (other.size_ == 0) {
             tidy();
             return;
         }
         try {
-            if (size_) {
+            if (size_ != 0) {
                 reuse_cache_t cache(this);
                 reset();
                 node_traits::get_lref_value(*cache) = fn(other.head_.left);
@@ -699,7 +717,7 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             size_ = other.size_;
             tidy_other(other, std::is_const<std::remove_reference_t<Other>>());
         } catch (...) {
-            if (head_.left) { delete_recursive(head_.left); }
+            if (head_.left != nullptr) { delete_recursive(head_.left); }
             tidy_other(other, std::is_const<std::remove_reference_t<Other>>());
             throw;
         }
@@ -710,7 +728,8 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
             assert(first != std::addressof(head_));
             auto* next = rbtree_remove(std::addressof(head_), first);
             delete_node(first);
-            --size_, first = next;
+            --size_;
+            first = next;
         } while (first != last);
     }
 
@@ -723,14 +742,15 @@ class rbtree_base : protected rbtree_compare<NodeTraits, Alloc, Comp> {
 template<typename NodeTraits, typename Alloc, typename Comp>
 template<typename CopyFunc>
 void rbtree_base<NodeTraits, Alloc, Comp>::copy_node(rbtree_node_t* node, rbtree_node_t* src_node, CopyFunc fn) {
-    node->left = node->right = nullptr;
+    node->left = nullptr;
+    node->right = nullptr;
     node->color = src_node->color;
-    if (src_node->left) {
+    if (src_node->left != nullptr) {
         node->left = new_node(fn(src_node->left));
         node->left->parent = node;
         copy_node(node->left, src_node->left, fn);
     }
-    if (src_node->right) {
+    if (src_node->right != nullptr) {
         node->right = new_node(fn(src_node->right));
         node->right->parent = node;
         copy_node(node->right, src_node->right, fn);
@@ -741,9 +761,10 @@ template<typename NodeTraits, typename Alloc, typename Comp>
 template<typename CopyFunc>
 void rbtree_base<NodeTraits, Alloc, Comp>::copy_node_reuse(rbtree_node_t* node, rbtree_node_t* src_node, CopyFunc fn,
                                                            reuse_cache_t& cache) {
-    node->left = node->right = nullptr;
+    node->left = nullptr;
+    node->right = nullptr;
     node->color = src_node->color;
-    if (src_node->left) {
+    if (src_node->left != nullptr) {
         if (cache) {
             node_traits::get_lref_value(*cache) = fn(src_node->left);
             node->left = cache.advance();
@@ -755,7 +776,7 @@ void rbtree_base<NodeTraits, Alloc, Comp>::copy_node_reuse(rbtree_node_t* node, 
             copy_node(node->left, src_node->left, fn);
         }
     }
-    if (src_node->right) {
+    if (src_node->right != nullptr) {
         if (cache) {
             node_traits::get_lref_value(*cache) = fn(src_node->right);
             node->right = cache.advance();

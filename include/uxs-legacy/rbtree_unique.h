@@ -30,20 +30,6 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
     using node_type = typename super::node_type;
 
     struct insert_return_type {
-#if __cplusplus < 201703L
-        insert_return_type() = default;
-        ~insert_return_type() = default;
-        insert_return_type(iterator in_position, bool in_inserted, node_type in_node)
-            : position(in_position), inserted(in_inserted), node(std::move(in_node)) {}
-        insert_return_type(const insert_return_type&) = delete;
-        insert_return_type& operator=(const insert_return_type&) = delete;
-        insert_return_type(insert_return_type&& rt)
-            : position(rt.position), inserted(rt.inserted), node(std::move(rt.node)) {}
-        insert_return_type& operator=(insert_return_type&& rt) {
-            position = rt.position, inserted = rt.inserted, node = std::move(rt.node);
-            return *this;
-        }
-#endif  // __cplusplus < 201703L
         iterator position;
         bool inserted;
         node_type node;
@@ -55,17 +41,6 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
     rbtree_unique(const rbtree_unique& other, const allocator_type& alloc) : super(other, alloc) {}
     rbtree_unique(rbtree_unique&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
         : super(std::move(other), alloc) {}
-
-#if __cplusplus < 201703L
-    ~rbtree_unique() = default;
-    rbtree_unique(const rbtree_unique&) = default;
-    rbtree_unique& operator=(const rbtree_unique&) = default;
-    rbtree_unique(rbtree_unique&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    rbtree_unique& operator=(rbtree_unique&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
 
     void assign(std::initializer_list<value_type> l) { assign_range(l.begin(), l.end()); }
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
@@ -81,7 +56,7 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
         try {
             auto result = rbtree_find_insert_unique_pos<node_traits>(
                 std::addressof(this->head_), node_traits::get_key(node_traits::get_value(node)), this->get_compare());
-            if (result.second) {
+            if (result.second != 0) {
                 rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
                 ++this->size_;
                 return std::make_pair(iterator(node), true);
@@ -103,7 +78,7 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
             auto result = rbtree_find_insert_unique_pos<node_traits>(std::addressof(this->head_), this->to_ptr(hint),
                                                                      node_traits::get_key(node_traits::get_value(node)),
                                                                      this->get_compare());
-            if (result.second) {
+            if (result.second != 0) {
                 rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
                 ++this->size_;
                 return iterator(node);
@@ -118,13 +93,13 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
 
     insert_return_type insert(node_type&& nh) {
         if (nh.empty()) { return {this->end(), false, node_type(*this)}; }
-        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh)) {
-            report_incompatible_allocators_error();
+        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh.get_alloc())) {
+            report_inconsistent_allocator_error();
         }
         auto* node = nh.node_;
         auto result = rbtree_find_insert_unique_pos<node_traits>(
             std::addressof(this->head_), node_traits::get_key(node_traits::get_value(node)), this->get_compare());
-        if (result.second) {
+        if (result.second != 0) {
             node_traits::set_head(node, std::addressof(this->head_));
             rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
             ++this->size_;
@@ -136,8 +111,8 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
 
     iterator insert(const_iterator hint, node_type&& nh) {
         if (nh.empty()) { return this->end(); }
-        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh)) {
-            report_incompatible_allocators_error();
+        if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(nh.get_alloc())) {
+            report_inconsistent_allocator_error();
         }
         auto* node = nh.node_;
         auto result = rbtree_find_insert_unique_pos<node_traits>(std::addressof(this->head_), this->to_ptr(hint),
@@ -184,7 +159,7 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
     template<typename Key2, typename... Args>
     std::pair<iterator, bool> try_emplace_impl(Key2&& key, Args&&... args) {
         auto result = rbtree_find_insert_unique_pos<node_traits>(std::addressof(this->head_), key, this->get_compare());
-        if (result.second) {
+        if (result.second != 0) {
             auto* node = this->new_node(std::piecewise_construct, std::forward_as_tuple(std::forward<Key2>(key)),
                                         std::forward_as_tuple(std::forward<Args>(args)...));
             rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
@@ -198,7 +173,7 @@ class rbtree_unique : public rbtree_base<NodeTraits, Alloc, Comp> {
     std::pair<iterator, bool> try_emplace_hint_impl(const_iterator hint, Key2&& key, Args&&... args) {
         auto result = rbtree_find_insert_unique_pos<node_traits>(std::addressof(this->head_), this->to_ptr(hint), key,
                                                                  this->get_compare());
-        if (result.second) {
+        if (result.second != 0) {
             auto* node = this->new_node(std::piecewise_construct, std::forward_as_tuple(std::forward<Key2>(key)),
                                         std::forward_as_tuple(std::forward<Args>(args)...));
             rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
@@ -213,7 +188,7 @@ template<typename NodeTraits, typename Alloc, typename Comp>
 template<typename InputIt>
 void rbtree_unique<NodeTraits, Alloc, Comp>::assign_range(InputIt first, InputIt last) {
     assert(super::check_iterator_range(first, last, est::is_random_access_iterator<InputIt>()));
-    if (this->size_) {
+    if (this->size_ != 0) {
         typename super::reuse_cache_t cache(this);
         this->reset();
         for (; cache && first != last; ++first) {
@@ -221,7 +196,7 @@ void rbtree_unique<NodeTraits, Alloc, Comp>::assign_range(InputIt first, InputIt
             auto result = rbtree_find_insert_unique_pos<node_traits>(
                 std::addressof(this->head_), std::addressof(this->head_),
                 node_traits::get_key(node_traits::get_value(*cache)), this->get_compare());
-            if (result.second) {
+            if (result.second != 0) {
                 rbtree_insert(std::addressof(this->head_), cache.advance(), result.first, result.second);
                 ++this->size_;
             }
@@ -233,19 +208,18 @@ void rbtree_unique<NodeTraits, Alloc, Comp>::assign_range(InputIt first, InputIt
 template<typename NodeTraits, typename Alloc, typename Comp>
 template<typename Comp2>
 void rbtree_unique<NodeTraits, Alloc, Comp>::merge_impl(rbtree_base<NodeTraits, Alloc, Comp2>&& other) {
-    if (!other.size_ || std::addressof(other) == static_cast<alloc_type*>(this)) { return; }
-    if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(other)) {
-        report_incompatible_allocators_error();
-    }
+    if (other.size_ == 0 || std::addressof(other) == static_cast<alloc_type*>(this)) { return; }
+    if (!alloc_traits::is_always_equal::value && !this->is_same_alloc(other)) { report_inconsistent_allocator_error(); }
     auto* node = other.head_.parent;
     do {
         auto result = rbtree_find_insert_unique_pos<node_traits>(
             std::addressof(this->head_), node_traits::get_key(node_traits::get_value(node)), this->get_compare());
-        if (result.second) {
+        if (result.second != 0) {
             auto* next = rbtree_remove(std::addressof(other.head_), node);
             node_traits::set_head(node, std::addressof(this->head_));
             rbtree_insert(std::addressof(this->head_), node, result.first, result.second);
-            ++this->size_, --other.size_;
+            ++this->size_;
+            --other.size_;
             node = next;
         } else {
             node = rbtree_next(node);

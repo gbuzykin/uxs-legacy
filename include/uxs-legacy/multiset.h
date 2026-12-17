@@ -30,47 +30,35 @@ class multiset : public detail::rbtree_multi<detail::set_node_traits<Key>, Alloc
     using value_compare = typename super::key_compare;
 
     multiset() noexcept(noexcept(super())) : super() {}
-    explicit multiset(const allocator_type& alloc) noexcept(noexcept(super(alloc))) : super(alloc) {}
-    explicit multiset(const key_compare& comp, const allocator_type& alloc = allocator_type()) : super(comp, alloc) {}
+    explicit multiset(const Alloc& al) noexcept(noexcept(super(al))) : super(al) {}
+    explicit multiset(const key_compare& comp, const Alloc& al = Alloc()) : super(comp, al) {}
 
-#if __cplusplus < 201703L
-    ~multiset() = default;
-    multiset(const multiset&) = default;
-    multiset& operator=(const multiset&) = default;
-    multiset(multiset&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    multiset& operator=(multiset&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
-
-    multiset(std::initializer_list<value_type> l, const allocator_type& alloc) : super(alloc) {
+    multiset(std::initializer_list<value_type> init_list, const Alloc& al) : super(al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    multiset(std::initializer_list<value_type> l, const key_compare& comp = key_compare(),
-             const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    multiset(std::initializer_list<value_type> init_list, const Comp& comp = Comp(), const Alloc& al = Alloc())
+        : super(comp, al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    multiset& operator=(std::initializer_list<value_type> l) {
-        this->assign_range(l.begin(), l.end());
+    multiset& operator=(std::initializer_list<value_type> init_list) {
+        this->assign_range(init_list.begin(), init_list.end());
         return *this;
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    multiset(InputIt first, InputIt last, const allocator_type& alloc) : super(alloc) {
+    multiset(InputIt first, InputIt last, const Alloc& al) : super(al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -80,9 +68,7 @@ class multiset : public detail::rbtree_multi<detail::set_node_traits<Key>, Alloc
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    multiset(InputIt first, InputIt last, const key_compare& comp = key_compare(),
-             const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    multiset(InputIt first, InputIt last, const Comp& comp = Comp(), const Alloc& al = Alloc()) : super(comp, al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -91,9 +77,9 @@ class multiset : public detail::rbtree_multi<detail::set_node_traits<Key>, Alloc
         }
     }
 
-    multiset(const multiset& other, const allocator_type& alloc) : super(other, alloc) {}
-    multiset(multiset&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
-        : super(std::move(other), alloc) {}
+    multiset(const multiset& other, const Alloc& al) : super(other, al) {}
+    multiset(multiset&& other, const Alloc& al) noexcept(noexcept(super(std::move(other), al)))
+        : super(std::move(other), al) {}
 
     void swap(multiset& other) noexcept(std::is_nothrow_swappable<key_compare>::value) {
         if (std::addressof(other) == this) { return; }

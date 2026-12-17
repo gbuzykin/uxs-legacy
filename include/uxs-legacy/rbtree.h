@@ -19,17 +19,18 @@ inline bool rbtree_is_empty(const rbtree_node_t* head) noexcept { return head->l
 
 inline void rbtree_init_head(rbtree_node_t* head) noexcept {
     head->left = nullptr;
-    head->right = head->parent = head;
+    head->right = head;
+    head->parent = head;
     head->color = rbtree_node_t::color_t::black;
 }
 
 inline rbtree_node_t* rbtree_right_bound(rbtree_node_t* node) noexcept {
-    while (node->right) { node = node->right; }
+    while (node->right != nullptr) { node = node->right; }
     return node;
 }
 
 inline rbtree_node_t* rbtree_left_bound(rbtree_node_t* node) noexcept {
-    while (node->left) { node = node->left; }
+    while (node->left != nullptr) { node = node->left; }
     return node;
 }
 
@@ -39,15 +40,15 @@ UXS_LEGACY_EXPORT UXS_NOALIAS rbtree_node_t* rbtree_prev(rbtree_node_t* node) no
 template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, int> rbtree_find_insert_pos(rbtree_node_t* head, const Key& k, const Comp& comp) {
     auto* pos = head->left;
-    if (!pos) { return std::make_pair(head, -1); }
+    if (pos == nullptr) { return std::make_pair(head, -1); }
     while (true) {
         if (comp(k, Traits::get_key(Traits::get_value(pos)))) {
-            if (pos->left) {
+            if (pos->left != nullptr) {
                 pos = pos->left;
             } else {
                 return std::make_pair(pos, -1);
             }
-        } else if (pos->right) {
+        } else if (pos->right != nullptr) {
             pos = pos->right;
         } else {
             return std::make_pair(pos, 1);
@@ -58,15 +59,15 @@ std::pair<rbtree_node_t*, int> rbtree_find_insert_pos(rbtree_node_t* head, const
 template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, int> rbtree_find_insert_leftish_pos(rbtree_node_t* head, const Key& k, const Comp& comp) {
     auto* pos = head->left;
-    if (!pos) { return std::make_pair(head, -1); }
+    if (pos == nullptr) { return std::make_pair(head, -1); }
     while (true) {
         if (!comp(Traits::get_key(Traits::get_value(pos)), k)) {
-            if (pos->left) {
+            if (pos->left != nullptr) {
                 pos = pos->left;
             } else {
                 return std::make_pair(pos, -1);
             }
-        } else if (pos->right) {
+        } else if (pos->right != nullptr) {
             pos = pos->right;
         } else {
             return std::make_pair(pos, 1);
@@ -78,13 +79,13 @@ template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, int> rbtree_find_insert_pos(rbtree_node_t* head, rbtree_node_t* hint, const Key& k,
                                                       const Comp& comp) {
     if (hint == head) {
-        if (!head->left) { return std::make_pair(head, -1); }
+        if (head->left == nullptr) { return std::make_pair(head, -1); }
         if (!comp(k, Traits::get_key(Traits::get_value(head->right)))) { return std::make_pair(head->right, 1); }
     } else if (!comp(Traits::get_key(Traits::get_value(hint)), k)) {
         if (hint == head->parent) { return std::make_pair(hint, -1); }
         auto* prev = rbtree_prev(hint);
         if (!comp(k, Traits::get_key(Traits::get_value(prev)))) {
-            if (!prev->right) { return std::make_pair(prev, 1); }
+            if (prev->right == nullptr) { return std::make_pair(prev, 1); }
             return std::make_pair(hint, -1);
         }
     } else if (hint == head->right) {
@@ -94,7 +95,7 @@ std::pair<rbtree_node_t*, int> rbtree_find_insert_pos(rbtree_node_t* head, rbtre
         if (comp(Traits::get_key(Traits::get_value(next)), k)) {
             return rbtree_find_insert_leftish_pos<Traits>(head, k, comp);
         }
-        if (!next->left) { return std::make_pair(next, -1); }
+        if (next->left == nullptr) { return std::make_pair(next, -1); }
         return std::make_pair(hint, 1);
     }
     return rbtree_find_insert_pos<Traits>(head, k, comp);
@@ -103,10 +104,10 @@ std::pair<rbtree_node_t*, int> rbtree_find_insert_pos(rbtree_node_t* head, rbtre
 template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, int> rbtree_find_insert_unique_pos(rbtree_node_t* head, const Key& k, const Comp& comp) {
     auto* pos = head->left;
-    if (!pos) { return std::make_pair(head, -1); }
+    if (pos == nullptr) { return std::make_pair(head, -1); }
     while (true) {
         if (comp(k, Traits::get_key(Traits::get_value(pos)))) {
-            if (pos->left) {
+            if (pos->left != nullptr) {
                 pos = pos->left;
             } else {
                 if (pos != head->parent) {
@@ -115,7 +116,7 @@ std::pair<rbtree_node_t*, int> rbtree_find_insert_unique_pos(rbtree_node_t* head
                 }
                 return std::make_pair(pos, -1);
             }
-        } else if (pos->right) {
+        } else if (pos->right != nullptr) {
             pos = pos->right;
         } else {
             if (!comp(Traits::get_key(Traits::get_value(pos)), k)) { return std::make_pair(pos, 0); }
@@ -128,20 +129,20 @@ template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, int> rbtree_find_insert_unique_pos(rbtree_node_t* head, rbtree_node_t* hint, const Key& k,
                                                              const Comp& comp) {
     if (hint == head) {
-        if (!head->left) { return std::make_pair(head, -1); }
+        if (head->left == nullptr) { return std::make_pair(head, -1); }
         if (comp(Traits::get_key(Traits::get_value(head->right)), k)) { return std::make_pair(head->right, 1); }
     } else if (comp(k, Traits::get_key(Traits::get_value(hint)))) {
         if (hint == head->parent) { return std::make_pair(hint, -1); }
         auto* prev = rbtree_prev(hint);
         if (comp(Traits::get_key(Traits::get_value(prev)), k)) {
-            if (!prev->right) { return std::make_pair(prev, 1); }
+            if (prev->right == nullptr) { return std::make_pair(prev, 1); }
             return std::make_pair(hint, -1);
         }
     } else if (comp(Traits::get_key(Traits::get_value(hint)), k)) {
         if (hint == head->right) { return std::make_pair(hint, 1); }
         auto* next = rbtree_next(hint);
         if (comp(k, Traits::get_key(Traits::get_value(next)))) {
-            if (!next->left) { return std::make_pair(next, -1); }
+            if (next->left == nullptr) { return std::make_pair(next, -1); }
             return std::make_pair(hint, 1);
         }
     } else {
@@ -153,9 +154,10 @@ std::pair<rbtree_node_t*, int> rbtree_find_insert_unique_pos(rbtree_node_t* head
 namespace detail {
 template<typename Traits, typename Key, typename Comp>
 rbtree_node_t* rbtree_lower_bound_impl(rbtree_node_t* node, rbtree_node_t* head, const Key& k, const Comp& comp) {
-    while (node) {
+    while (node != nullptr) {
         if (!comp(Traits::get_key(Traits::get_value(node)), k)) {
-            head = node, node = node->left;
+            head = node;
+            node = node->left;
         } else {
             node = node->right;
         }
@@ -164,9 +166,10 @@ rbtree_node_t* rbtree_lower_bound_impl(rbtree_node_t* node, rbtree_node_t* head,
 }
 template<typename Traits, typename Key, typename Comp>
 rbtree_node_t* rbtree_upper_bound_impl(rbtree_node_t* node, rbtree_node_t* head, const Key& k, const Comp& comp) {
-    while (node) {
+    while (node != nullptr) {
         if (comp(k, Traits::get_key(Traits::get_value(node)))) {
-            head = node, node = node->left;
+            head = node;
+            node = node->left;
         } else {
             node = node->right;
         }
@@ -188,9 +191,10 @@ rbtree_node_t* rbtree_upper_bound(rbtree_node_t* head, const Key& k, const Comp&
 template<typename Traits, typename Key, typename Comp>
 std::pair<rbtree_node_t*, rbtree_node_t*> rbtree_equal_range(rbtree_node_t* head, const Key& k, const Comp& comp) {
     auto* node = head->left;
-    while (node) {
+    while (node != nullptr) {
         if (comp(k, Traits::get_key(Traits::get_value(node)))) {
-            head = node, node = node->left;
+            head = node;
+            node = node->left;
         } else if (comp(Traits::get_key(Traits::get_value(node)), k)) {
             node = node->right;
         } else {

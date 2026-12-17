@@ -34,47 +34,35 @@ class multimap : public detail::rbtree_multi<detail::map_node_traits<Key, Ty>, A
     using const_iterator = typename super::const_iterator;
 
     multimap() noexcept(noexcept(super())) : super() {}
-    explicit multimap(const allocator_type& alloc) noexcept(noexcept(super(alloc))) : super(alloc) {}
-    explicit multimap(const key_compare& comp, const allocator_type& alloc = allocator_type()) : super(comp, alloc) {}
+    explicit multimap(const Alloc& al) noexcept(noexcept(super(al))) : super(al) {}
+    explicit multimap(const key_compare& comp, const Alloc& al = Alloc()) : super(comp, al) {}
 
-#if __cplusplus < 201703L
-    ~multimap() = default;
-    multimap(const multimap&) = default;
-    multimap& operator=(const multimap&) = default;
-    multimap(multimap&& other) noexcept(noexcept(super(std::move(other)))) : super(std::move(other)) {}
-    multimap& operator=(multimap&& other) noexcept(std::is_nothrow_move_assignable<super>::value) {
-        super::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
-
-    multimap(std::initializer_list<value_type> l, const allocator_type& alloc) : super(alloc) {
+    multimap(std::initializer_list<value_type> init_list, const Alloc& al) : super(al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    multimap(std::initializer_list<value_type> l, const key_compare& comp = key_compare(),
-             const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    multimap(std::initializer_list<value_type> init_list, const Comp& comp = Comp(), const Alloc& al = Alloc())
+        : super(comp, al) {
         try {
-            this->insert_impl(l.begin(), l.end());
+            this->insert_impl(init_list.begin(), init_list.end());
         } catch (...) {
             this->tidy();
             throw;
         }
     }
 
-    multimap& operator=(std::initializer_list<value_type> l) {
-        this->assign_range(l.begin(), l.end());
+    multimap& operator=(std::initializer_list<value_type> init_list) {
+        this->assign_range(init_list.begin(), init_list.end());
         return *this;
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    multimap(InputIt first, InputIt last, const allocator_type& alloc) : super(alloc) {
+    multimap(InputIt first, InputIt last, const Alloc& al) : super(al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -84,9 +72,7 @@ class multimap : public detail::rbtree_multi<detail::map_node_traits<Key, Ty>, A
     }
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
-    multimap(InputIt first, InputIt last, const key_compare& comp = key_compare(),
-             const allocator_type& alloc = allocator_type())
-        : super(comp, alloc) {
+    multimap(InputIt first, InputIt last, const Comp& comp = Comp(), const Alloc& al = Alloc()) : super(comp, al) {
         try {
             this->insert_impl(first, last);
         } catch (...) {
@@ -95,9 +81,9 @@ class multimap : public detail::rbtree_multi<detail::map_node_traits<Key, Ty>, A
         }
     }
 
-    multimap(const multimap& other, const allocator_type& alloc) : super(other, alloc) {}
-    multimap(multimap&& other, const allocator_type& alloc) noexcept(noexcept(super(std::move(other), alloc)))
-        : super(std::move(other), alloc) {}
+    multimap(const multimap& other, const Alloc& al) : super(other, al) {}
+    multimap(multimap&& other, const Alloc& al) noexcept(noexcept(super(std::move(other), al)))
+        : super(std::move(other), al) {}
 
     void swap(multimap& other) noexcept(std::is_nothrow_swappable<key_compare>::value) {
         if (std::addressof(other) == this) { return; }
